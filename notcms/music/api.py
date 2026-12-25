@@ -10,12 +10,11 @@ from notcms.music.schemas import AlbumSchema
 router = Router()
 
 
-@router.get("/last-played", response=LastfmTrack)
+@router.get("/last-played", response=LastfmTrack | None)
 def get_last_played_track(request, skip_cache: bool = False) -> LastfmTrack | None:
     """
     Get the last track played by me as reported by Last.fm. The response from Last.fm
-    is cached for a few minutes, so this endpoint does not always return the latest
-    track.
+    is refreshed every minute. Returns null when no track is available.
     """
     if skip_cache:
         return lastfm_api.get_last_played()

@@ -11,6 +11,10 @@
                     {% get_last_played as last_played %}
                     {% if last_played %}
                         {% include "music/partials/lastfm_widget.html" %}
+                    {% elif settings.music.LastfmSettings.username %}
+                        <p>
+                            <a href="{{ settings.music.LastfmSettings.profile_url }}">{% trans "Recent listening on Last.fm" %}</a>
+                        </p>
                     {% endif %}
                 {% endif %}
                 {% get_footer_text as footer_text %}

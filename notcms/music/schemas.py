@@ -12,7 +12,7 @@ class LastfmTrack(Schema):
     artist: str
     title: str
     lastfm_url: str
-    image_url: str
+    image_url: str | None
     scrobbled_at: datetime | None
     now_playing: bool
 

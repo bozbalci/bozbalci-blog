@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Read a custom-format pg_dump archive from stdin. Never clean or replace data.
+set -euo pipefail
+db=(docker compose -f docker-compose.database.yml exec -T --user postgres postgres)
+query=("${db[@]}" psql -X -Atq -v ON_ERROR_STOP=1 -U blog_owner -d notcms)
+if [[ "$("${query[@]}" -c "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')" </dev/null)" != 0 ]]; then
+    echo 'Refusing to restore into a populated database.' >&2
+    exit 1
+fi
+"${db[@]}" pg_restore --exit-on-error --single-transaction --no-owner --no-privileges -U blog_owner -d notcms
+"${query[@]}" -c 'SELECT (SELECT count(*) FROM wagtailcore_page) AS pages, (SELECT count(*) FROM wagtailcore_revision) AS revisions, (SELECT count(*) FROM wagtailimages_image) AS images, (SELECT count(*) FROM wagtailimages_rendition) AS renditions, (SELECT count(*) FROM django_migrations) AS migrations;'

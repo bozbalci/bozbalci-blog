@@ -1,12 +1,9 @@
-"""Exercise the publishing, image and worker paths during dependency upgrades."""
+"""Exercise the publishing and image paths during dependency upgrades."""
 
 from datetime import date
 from io import BytesIO
-from unittest.mock import patch
 
 import pytest
-from celery.contrib.testing.app import TestApp, setup_default_app
-from celery.contrib.testing.worker import start_worker
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
@@ -14,7 +11,6 @@ from wagtail.images import get_image_model
 from wagtail.models import Page, Site
 
 from notcms.blog.models import BlogIndexPage, BlogPostPage, HomePage
-from notcms.music.tasks import update_last_played_track
 
 
 @pytest.fixture(autouse=True)
@@ -89,26 +85,3 @@ def test_upload_and_resize_image(admin_client):
         assert thumbnail.size == (30, 30)
     with image.file.open() as original:
         assert original.read() == source.getvalue()
-
-
-def test_lastfm_worker_job(monkeypatch):
-    # Exercise real serialization and dispatch without Redis or the external API.
-    for name in (
-        "TEST_BROKER",
-        "CELERY_BROKER_URL",
-        "CELERY_BROKER_READ_URL",
-        "CELERY_BROKER_WRITE_URL",
-        "CELERY_RESULT_BACKEND",
-    ):
-        monkeypatch.delenv(name, raising=False)
-    app = TestApp(broker="memory://", backend="cache+memory://")
-    with (
-        setup_default_app(app),
-        patch(
-            "notcms.music.tasks.lastfm_api.get_last_played", return_value=None
-        ) as fetch,
-        start_worker(app, perform_ping_check=False),
-    ):
-        task = app.tasks[update_last_played_track.name]
-        task.delay().get(timeout=10)
-        fetch.assert_called_once_with()

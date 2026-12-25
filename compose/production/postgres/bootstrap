@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Prepare an empty PostgreSQL project without switching the application.
+# Run from the repository root. Never overwrite an existing secret or data volume.
+set -euo pipefail
+set +x
+umask 077
+secrets=.envs/.production
+db=(docker compose -f docker-compose.database.yml)
+volume=${BLOG_PG_VOLUME:-notcms_pg18_data}
+network=${BLOG_APP_NETWORK:-bozbalci-blog_default}
+docker network inspect "$network" >/dev/null
+if docker volume inspect "$volume" >/dev/null 2>&1 ||
+    [[ -e $secrets/.pg-admin || -e $secrets/.postgres.next ]]; then
+    echo 'Existing database or credentials. Inspect before continuing.' >&2
+    exit 1
+fi
+mkdir -p "$secrets"
+set -C
+admin=$(openssl rand -hex 32)
+[[ ${#admin} == 64 ]]
+printf 'POSTGRES_PASSWORD=%s\n' "$admin" > "$secrets/.pg-admin"
+unset admin
+password=$(openssl rand -hex 32)
+[[ ${#password} == 64 ]]
+{
+    printf 'POSTGRES_HOST=blog-postgres\nPOSTGRES_PORT=5432\n'
+    printf 'POSTGRES_USER=blog_owner\nPOSTGRES_DB=notcms\n'
+    printf 'POSTGRES_PASSWORD=%s\n' "$password"
+} > "$secrets/.postgres.next"
+docker volume create "$volume" >/dev/null
+"${db[@]}" up -d --wait --wait-timeout 120 postgres
+# The bootstrap administrator stays out of the application environment.
+# psql's password command hashes the supplied password before it reaches SQL.
+{
+    printf 'CREATE ROLE blog_owner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;\n'
+    printf '\\password blog_owner\n%s\n%s\n' "$password" "$password"
+    printf 'CREATE DATABASE notcms OWNER blog_owner;\n'
+    printf 'REVOKE CONNECT ON DATABASE notcms FROM PUBLIC;\n'
+} | "${db[@]}" exec -T --user postgres postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres
+unset password
+echo 'Empty database prepared. Restore and verify before changing the app connection.'

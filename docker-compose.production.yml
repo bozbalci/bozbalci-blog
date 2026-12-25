@@ -2,6 +2,19 @@ volumes:
   production_redis_data: {}
   production_traefik: {}
 
+configs:
+  lastfm_crontab:
+    content: |
+      * * * * * python /app/manage.py refresh_lastfm
+
+x-django: &django
+  image: notcms_production_django
+  depends_on:
+    - redis
+  env_file:
+    - ./.envs/.production/.django
+    - ./.envs/.production/.postgres
+
 services:
   traefik:
     build:
@@ -20,34 +33,22 @@ services:
       - '0.0.0.0:80:80'
       - '0.0.0.0:443:443'
 
-  django: &django
+  django:
+    <<: *django
     build:
       context: .
       dockerfile: ./compose/production/django/Dockerfile
-    image: notcms_production_django
-    depends_on:
-      - redis
-    env_file:
-      - ./.envs/.production/.django
-      - ./.envs/.production/.postgres
     command: /start
+
+  scheduler:
+    <<: *django
+    pull_policy: never
+    configs:
+      - source: lastfm_crontab
+        target: /etc/lastfm.crontab
+    command: supercronic -quiet -passthrough-logs -overlapping=false /etc/lastfm.crontab
 
   redis:
     image: docker.io/redis:6
     volumes:
       - production_redis_data:/data
-
-  celeryworker:
-    <<: *django
-    image: notcms_production_celeryworker
-    command: /start-celeryworker
-
-  celerybeat:
-    <<: *django
-    image: notcms_production_celerybeat
-    command: /start-celerybeat
-
-  flower:
-    <<: *django
-    image: notcms_production_flower
-    command: /start-flower

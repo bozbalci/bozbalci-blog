@@ -1,7 +1,6 @@
 # ruff: noqa: ERA001, E501
 
 import re
-import ssl
 from pathlib import Path
 
 import environ
@@ -86,7 +85,6 @@ THIRD_PARTY_APPS = [
     "ninja",
     "modelcluster",
     "taggit",
-    "django_celery_beat",
 ]
 
 LOCAL_APPS = [
@@ -225,7 +223,6 @@ LOGGING = {
 }
 
 REDIS_URL = env("REDIS_URL", default="redis://redis:6379/0")
-REDIS_SSL = REDIS_URL.startswith("rediss://")
 
 # -----------------------------------------------------------------------------
 # CACHES
@@ -251,28 +248,6 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     }
 }
-
-# -----------------------------------------------------------------------------
-# CELERY
-# -----------------------------------------------------------------------------
-if USE_TZ:
-    CELERY_TIMEZONE = TIME_ZONE
-CELERY_BROKER_URL = REDIS_URL
-CELERY_BROKER_USE_SSL = {"ssl_cert_reqs": ssl.CERT_NONE} if REDIS_SSL else None
-CELERY_RESULT_BACKEND = REDIS_URL
-CELERY_REDIS_BACKEND_USE_SSL = CELERY_BROKER_USE_SSL
-CELERY_RESULT_EXTENDED = True
-CELERY_RESULT_BACKEND_ALWAYS_RETRY = True
-CELERY_RESULT_BACKEND_MAX_RETRIES = 10
-CELERY_ACCEPT_CONTENT = ["json"]
-CELERY_TASK_SERIALIZER = "json"
-CELERY_RESULT_SERIALIZER = "json"
-CELERY_TASK_TIME_LIMIT = 5 * 60
-CELERY_TASK_SOFT_TIME_LIMIT = 60
-CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
-CELERY_WORKER_SEND_TASK_EVENTS = True
-CELERY_TASK_SEND_SENT_EVENT = True
-CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 
 # -----------------------------------------------------------------------------
 # WAGTAIL

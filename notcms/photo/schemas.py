@@ -9,9 +9,9 @@ from notcms.photo.models import PhotoAlbumPage, PhotoPage
 
 
 class PhotoAlbumSchema(ModelSchema):
-    class Config:
+    class Meta:
         model = PhotoAlbumPage
-        model_fields = ["slug", "title", "description"]
+        fields = ["slug", "title", "description"]
 
     url: str = Field(default=None, alias="get_full_url")
 
@@ -28,9 +28,9 @@ class ExifSchema(Schema):
 
 
 class PhotoSchema(ModelSchema):
-    class Config:
+    class Meta:
         model = PhotoPage
-        model_fields = ["slug", "title", "caption"]
+        fields = ["slug", "title", "caption"]
 
     uploaded_at: datetime = Field(None, alias="first_published_at")
     albums: list[str]

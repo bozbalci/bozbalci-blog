@@ -1,0 +1,12 @@
+.git
+.idea
+.env
+.envs
+.venv
+node_modules
+notcms/static/dist
+staticfiles
+media
+**/__pycache__
+.pytest_cache
+.ruff_cache

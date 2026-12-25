@@ -27,9 +27,9 @@ class AlbumSchema(ModelSchema):
             return image.get_rendition("original")
         return None
 
-    class Config:
+    class Meta:
         model = AlbumPage
-        model_fields = [
+        fields = [
             "slug",
             "title",
             "artist",

@@ -1,12 +1,9 @@
-FROM docker.io/node:22.14-bookworm-slim
+FROM docker.io/node:22-bookworm-slim
 
 WORKDIR /app
 
 COPY ./package.json ./pnpm-lock.yaml /app/
 
-RUN corepack enable && corepack prepare pnpm@latest --activate \
-  && pnpm install --frozen-lockfile \
-  && pnpm store prune \
-  && pnpm cache clean
+RUN corepack enable && pnpm install --frozen-lockfile
 
 ENV PATH=./node_modules/.bin/:$PATH

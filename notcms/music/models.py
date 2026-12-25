@@ -1,4 +1,5 @@
 from datetime import datetime
+from urllib.parse import quote
 
 from django.db import models
 from django.db.models.functions import Random
@@ -117,3 +118,7 @@ class LastfmSettings(BaseGenericSetting):
     api_secret = models.CharField(max_length=255)
     username = models.CharField(max_length=255)
     show_widget_in_footer = models.BooleanField(default=False)
+
+    @property
+    def profile_url(self):
+        return f"https://www.last.fm/user/{quote(self.username, safe='')}"

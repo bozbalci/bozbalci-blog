@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 
 const getEntryPoints = (baseDir) => {
-  const appsDir = resolve(__dirname, baseDir);
+  const appsDir = resolve(import.meta.dirname, baseDir);
   return readdirSync(appsDir)
     .filter((dir) => statSync(resolve(appsDir, dir)).isDirectory())
     .map((dir) => resolve(baseDir, dir, 'app.js'))
@@ -22,7 +22,7 @@ export default defineConfig({
   build: {
     manifest: 'manifest.json',
     outDir: resolve('./notcms/static/dist'),
-    rollupOptions: {
+    rolldownOptions: {
       input: [
         'notcms/static/css/main.css',
         ...getEntryPoints('notcms/static/js'),
@@ -35,7 +35,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': resolve(__dirname, 'notcms/static/js'),
+      '@': resolve(import.meta.dirname, 'notcms/static/js'),
       vue: 'vue/dist/vue.esm-bundler',
     },
   },

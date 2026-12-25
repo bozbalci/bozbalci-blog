@@ -82,6 +82,10 @@ msgstr ""
 msgid "Music Collection"
 msgstr ""
 
+#: notcms/templates/partials/footer.html
+msgid "Recent listening on Last.fm"
+msgstr ""
+
 #: notcms/templates/music/partials/lastfm_widget.html:5
 #, python-format
 msgid "Latest track from <a href=\"%(link)s\">Last.fm</a>:"

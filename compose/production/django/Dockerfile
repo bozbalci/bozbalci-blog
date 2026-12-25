@@ -1,14 +1,11 @@
-FROM docker.io/node:22.14-bookworm-slim AS client-builder
+FROM docker.io/node:22-bookworm-slim AS client-builder
 
 ARG APP_HOME=/app
 WORKDIR ${APP_HOME}
 
-COPY ./package.json ${APP_HOME}
+COPY ./package.json ./pnpm-lock.yaml ${APP_HOME}/
 
-RUN corepack enable && corepack prepare pnpm@latest --activate \
-  && pnpm install \
-  && pnpm store prune \
-  && pnpm cache clean
+RUN corepack enable && pnpm install --frozen-lockfile
 
 COPY . ${APP_HOME}
 

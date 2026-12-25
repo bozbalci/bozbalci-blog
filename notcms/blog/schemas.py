@@ -13,22 +13,22 @@ class RenditionSchema(ModelSchema):
     url: str = Field(None, alias="file.url")
     alt: str = Field(None, alias="alt")
 
-    class Config:
+    class Meta:
         model = AbstractRendition
-        model_fields = ["width", "height"]
+        fields = ["width", "height"]
 
 
 class BlogPostSchema(ModelSchema):
     url: str = Field(None, alias="get_full_url")
 
-    class Config:
+    class Meta:
         model = BlogPostPage
-        model_fields = ["title", "date", "intro"]
+        fields = ["title", "date", "intro"]
 
 
 class NowPostSchema(ModelSchema):
     url: str = Field(None, alias="get_full_url")
 
-    class Config:
+    class Meta:
         model = NowPostPage
-        model_fields = ["title", "date"]
+        fields = ["title", "date"]

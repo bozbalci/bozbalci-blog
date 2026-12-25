@@ -2,17 +2,19 @@
 {% load humanize %}
 <p>
     <span class="block font-semibold">
-        {% blocktrans trimmed with link="https://last.fm/user/theconjuring666" span_class="block font-semibold" %}
+        {% blocktrans trimmed with link=settings.music.LastfmSettings.profile_url %}
             Latest track from <a href="{{ link }}">Last.fm</a>:
         {% endblocktrans %}
     </span>
     <span class="block">
-        <img src="{{ last_played.image_url }}"
-             width="16"
-             height="16"
-             class="inline-block"
-             alt="Cover image for {{ last_played.artist }} - {{ last_played.title }}"
-             onerror="this.style.display='none'; this.onerror=null;" />
+        {% if last_played.image_url %}
+            <img src="{{ last_played.image_url }}"
+                 width="16"
+                 height="16"
+                 class="inline-block"
+                 alt="Cover image for {{ last_played.artist }} - {{ last_played.title }}"
+                 onerror="this.style.display='none'; this.onerror=null;" />
+        {% endif %}
         <a href="{{ last_played.lastfm_url }}"
            target="_blank"
            rel="noopener noreferrer">{{ last_played.artist }} - {{ last_played.title }}</a>

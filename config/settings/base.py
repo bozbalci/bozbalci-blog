@@ -220,6 +220,8 @@ LOGGING = {
         },
     },
     "root": {"level": "INFO", "handlers": ["console"]},
+    # Last.fm uses a query parameter for its API key.
+    "loggers": {"httpx": {"level": "WARNING"}},
 }
 
 REDIS_URL = env("REDIS_URL", default="redis://redis:6379/0")

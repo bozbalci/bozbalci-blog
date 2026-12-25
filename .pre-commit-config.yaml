@@ -23,7 +23,7 @@ repos:
 
   - repo: https://github.com/astral-sh/uv-pre-commit
     # uv version.
-    rev: 0.7.8
+    rev: 0.13.9
     hooks:
       - id: uv-lock
 
@@ -32,7 +32,7 @@ repos:
     hooks:
       - id: prettier
         args: ['--tab-width', '2', '--single-quote']
-        exclude: 'notcms/templates/'
+        exclude: '^notcms/templates/|^pnpm-lock\.yaml$'
 
   - repo: https://github.com/adamchainz/django-upgrade
     rev: '1.25.0'

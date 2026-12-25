@@ -12,7 +12,7 @@ class LastfmTrack(Schema):
     artist: str
     title: str
     lastfm_url: str
-    image_url: str
+    image_url: str | None
     scrobbled_at: datetime | None
     now_playing: bool
 
@@ -27,9 +27,9 @@ class AlbumSchema(ModelSchema):
             return image.get_rendition("original")
         return None
 
-    class Config:
+    class Meta:
         model = AlbumPage
-        model_fields = [
+        fields = [
             "slug",
             "title",
             "artist",

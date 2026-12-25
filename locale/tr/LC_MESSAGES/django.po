@@ -86,6 +86,10 @@ msgstr "Koleksiyondan başka albümler"
 msgid "Music Collection"
 msgstr "Müzik Koleksiyonu"
 
+#: notcms/templates/partials/footer.html
+msgid "Recent listening on Last.fm"
+msgstr "Last.fm’de son dinlediklerim"
+
 #: notcms/templates/music/partials/lastfm_widget.html:5
 #, python-format
 msgid "Latest track from <a href=\"%(link)s\">Last.fm</a>:"

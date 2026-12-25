@@ -3,6 +3,7 @@ import logging
 import sentry_sdk
 from sentry_sdk.integrations.celery import CeleryIntegration
 from sentry_sdk.integrations.django import DjangoIntegration
+from sentry_sdk.integrations.httpx import HttpxIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
 from sentry_sdk.integrations.redis import RedisIntegration
 
@@ -104,6 +105,7 @@ LOGGING = {
     },
     "root": {"level": "INFO", "handlers": ["console"]},
     "loggers": {
+        "httpx": {"level": "WARNING"},
         "django.db.backends": {
             "level": "ERROR",
             "handlers": ["console"],
@@ -136,6 +138,8 @@ integrations = [
 sentry_sdk.init(
     dsn=SENTRY_DSN,
     integrations=integrations,
+    # Keep the Last.fm API key out of request breadcrumbs and trace URLs.
+    disabled_integrations=[HttpxIntegration()],
     environment=env("SENTRY_ENVIRONMENT", default="production"),
     send_default_pii=True,
     traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=1.0),

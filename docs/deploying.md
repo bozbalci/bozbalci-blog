@@ -56,3 +56,19 @@ This project is configured to automatically deploy from GitHub actions, assuming
 - SSH_HOST
 - SSH_USER
 - SSH_KEY
+
+### Dependency upgrades
+
+Every push to `master` starts the deployment workflow. It replaces the running
+containers without running database migrations. Before merging a Django or
+Wagtail upgrade, verify a recent database backup and rehearse the migration
+on a staging copy using the new image.
+
+```sh
+docker compose -f docker-compose.production.yml run --rm django python manage.py migrate --plan
+```
+
+Schedule a maintenance window if the old and new versions require different
+schemas. Run the migration command above under "First deployment" with the
+new image before reopening traffic. Confirm that `migrate --check` succeeds,
+then check `/api/v2/health`, the homepage, and the CMS.

@@ -1,7 +1,6 @@
 import logging
 
 import sentry_sdk
-from sentry_sdk.integrations.celery import CeleryIntegration
 from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.httpx import HttpxIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
@@ -131,7 +130,6 @@ sentry_logging = LoggingIntegration(level=SENTRY_LOG_LEVEL, event_level=logging.
 integrations = [
     sentry_logging,
     DjangoIntegration(),
-    CeleryIntegration(),
     RedisIntegration(),
 ]
 

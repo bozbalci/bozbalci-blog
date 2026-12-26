@@ -1,3 +1,9 @@
+FROM scratch AS supercronic
+ADD --checksum=sha256:e618162b8c48b42027460defcfebf68349011c99c65e263a9965623a035be48f \
+    https://github.com/aptible/supercronic/releases/download/v0.2.52/supercronic-linux-amd64 /
+ADD --checksum=sha256:24b5a952bd025cb4d49f900b9c68e3d7c525e155296b08457cb9bc6514be2a1d \
+    https://github.com/aptible/supercronic/releases/download/v0.2.52/supercronic-linux-arm64 /
+
 FROM docker.io/node:22-bookworm-slim AS client-builder
 
 ARG APP_HOME=/app
@@ -69,19 +75,8 @@ COPY --chown=django:django ./compose/production/django/start /start
 RUN sed -i 's/\r$//g' /start
 RUN chmod +x /start
 
-COPY --chown=django:django ./compose/production/django/celery/worker/start /start-celeryworker
-RUN sed -i 's/\r$//g' /start-celeryworker
-RUN chmod +x /start-celeryworker
-
-
-COPY --chown=django:django ./compose/production/django/celery/beat/start /start-celerybeat
-RUN sed -i 's/\r$//g' /start-celerybeat
-RUN chmod +x /start-celerybeat
-
-
-COPY --chown=django:django ./compose/production/django/celery/flower/start /start-flower
-RUN sed -i 's/\r$//g' /start-flower
-RUN chmod +x /start-flower
+ARG TARGETARCH
+COPY --from=supercronic --chmod=0755 /supercronic-linux-${TARGETARCH} /usr/local/bin/supercronic
 
 # Copy the application from the builder
 COPY --from=python-build-stage --chown=django:django ${APP_HOME} ${APP_HOME}

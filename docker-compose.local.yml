@@ -2,25 +2,43 @@ volumes:
   notcms_local_redis_data: {}
   notcms_local_postgres_data: {}
 
+configs:
+  lastfm_crontab:
+    content: |
+      * * * * * python /app/manage.py refresh_lastfm
+
+x-django: &django
+  image: notcms_local_django
+  depends_on:
+    - postgres
+    - redis
+  volumes:
+    - /app/.venv
+    - .:/app:z
+  env_file:
+    - ./.envs/.local/.django
+    - ./.envs/.local/.postgres
+
 services:
-  django: &django
+  django:
+    <<: *django
     build:
       context: .
       dockerfile: ./compose/local/django/Dockerfile
-    image: notcms_local_django
     container_name: notcms_local_django
-    depends_on:
-      - postgres
-      - redis
-    volumes:
-      - /app/.venv
-      - .:/app:z
-    env_file:
-      - ./.envs/.local/.django
-      - ./.envs/.local/.postgres
     ports:
       - '8000:8000'
     command: /start
+
+  scheduler:
+    <<: *django
+    container_name: notcms_local_scheduler
+    profiles: [scheduler]
+    pull_policy: never
+    configs:
+      - source: lastfm_crontab
+        target: /etc/lastfm.crontab
+    command: supercronic -quiet -passthrough-logs -overlapping=false /etc/lastfm.crontab
 
   postgres:
     image: docker.io/postgres:18
@@ -37,34 +55,6 @@ services:
     container_name: notcms_local_redis
     volumes:
       - notcms_local_redis_data:/data
-
-  celeryworker:
-    <<: *django
-    image: notcms_local_celeryworker
-    container_name: notcms_local_celeryworker
-    depends_on:
-      - redis
-      - postgres
-    ports: []
-    command: /start-celeryworker
-
-  celerybeat:
-    <<: *django
-    image: notcms_local_celerybeat
-    container_name: notcms_local_celerybeat
-    depends_on:
-      - redis
-      - postgres
-    ports: []
-    command: /start-celerybeat
-
-  flower:
-    <<: *django
-    image: notcms_local_flower
-    container_name: notcms_local_flower
-    ports:
-      - '5555:5555'
-    command: /start-flower
 
   vite:
     build:

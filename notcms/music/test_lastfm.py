@@ -5,12 +5,12 @@ from unittest.mock import patch
 import httpx
 import pytest
 from django.core.cache import cache
+from django.core.management import CommandError, call_command
 from django.template.loader import render_to_string
 from wagtail.models import Locale
 
 from notcms.music.lastfm import GET_LAST_PLAYED_CACHE_KEY, lastfm_api
 from notcms.music.models import LastfmSettings
-from notcms.music.tasks import update_last_played_track
 from notcms.music.templatetags.music_tags import get_last_played
 
 TRACK = {
@@ -62,7 +62,7 @@ def test_malformed_entry_replaced(lastfm):
     assert cache.get(GET_LAST_PLAYED_CACHE_KEY)["title"] == TRACK["name"]
 
 
-def test_worker_refresh_and_live_expiry(lastfm):
+def test_command_refresh_and_live_expiry(lastfm):
     lastfm.return_value = recent_tracks(
         {
             **TRACK,
@@ -70,14 +70,15 @@ def test_worker_refresh_and_live_expiry(lastfm):
             "image": [{"size": "small", "#text": "https://example.org/cover.jpg"}],
         }
     )
-    update_last_played_track()
+    call_command("refresh_lastfm")
     html = widget(get_last_played())
     assert "listening now" in html
     assert 'src="https://example.org/cover.jpg"' in html
     lastfm.assert_called_once()
 
     lastfm.side_effect = httpx.ReadTimeout("timeout")
-    update_last_played_track()
+    with pytest.raises(CommandError, match="no usable track"):
+        call_command("refresh_lastfm")
     assert get_last_played().now_playing
     with patch("time.time", return_value=time.time() + 181):
         assert get_last_played() is None
@@ -97,9 +98,10 @@ def test_worker_refresh_and_live_expiry(lastfm):
 )
 def test_failed_refresh_preserves_scrobble(lastfm, response):
     lastfm.return_value = recent_tracks({**TRACK, "date": {"uts": "1700000000"}})
-    update_last_played_track()
+    call_command("refresh_lastfm")
     lastfm.return_value = response
-    update_last_played_track()
+    with pytest.raises(CommandError, match="no usable track"):
+        call_command("refresh_lastfm")
     assert get_last_played().title == TRACK["name"]
     assert lastfm.call_count == 2
 
@@ -150,7 +152,9 @@ def test_pro_required_shows_profile_then_recovers(lastfm, rf, caplog):
     lastfm.return_value = httpx.Response(
         403, json={"error": 33, "message": "Pro Required"}
     )
-    update_last_played_track()
+    with pytest.raises(CommandError, match="no usable track"):
+        call_command("refresh_lastfm")
+    assert "backoff active" in call_command("refresh_lastfm")
     html = render_to_string("partials/footer.html", request=request)
     assert 'href="https://www.last.fm/user/example"' in html
     assert "Recent listening on Last.fm" in html
@@ -162,6 +166,61 @@ def test_pro_required_shows_profile_then_recovers(lastfm, rf, caplog):
 
     with patch("time.time", return_value=time.time() + 1801):
         lastfm.return_value = recent_tracks({**TRACK, "@attr": {"nowplaying": "true"}})
-        update_last_played_track()
+        call_command("refresh_lastfm")
         assert get_last_played().now_playing
     assert lastfm.call_count == 2
+
+
+def test_command_polls_warm_cache_despite_cold_miss_throttle(lastfm, capsys):
+    lastfm.return_value = recent_tracks({**TRACK, "date": {"uts": "1700000000"}})
+    assert not get_last_played().now_playing
+    lastfm.return_value = recent_tracks({**TRACK, "@attr": {"nowplaying": "true"}})
+    assert call_command("refresh_lastfm") == "Last.fm cache refreshed."
+    assert get_last_played().now_playing
+    assert lastfm.call_count == 2
+    assert TRACK["name"] not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("scheduled_first", [True, False])
+def test_cold_miss_and_scheduler_do_not_overlap(lastfm, scheduled_first):
+    def simultaneous_request(*args, **kwargs):
+        if scheduled_first:
+            assert get_last_played() is None
+        assert "already running" in call_command("refresh_lastfm")
+        return recent_tracks({**TRACK, "@attr": {"nowplaying": "true"}})
+
+    lastfm.side_effect = simultaneous_request
+    if scheduled_first:
+        call_command("refresh_lastfm")
+    else:
+        get_last_played()
+    assert get_last_played().now_playing
+    lastfm.assert_called_once()
+
+
+def test_cache_outage_is_not_a_successful_skip(lastfm):
+    with (
+        patch.object(cache, "add", return_value=None),
+        pytest.raises(CommandError, match="cache unavailable"),
+    ):
+        call_command("refresh_lastfm")
+    lastfm.assert_not_called()
+
+
+def test_command_detects_silent_cache_write_failure(lastfm):
+    lastfm.return_value = recent_tracks({**TRACK, "@attr": {"nowplaying": "true"}})
+    with (
+        patch.object(cache, "set", return_value=None),
+        pytest.raises(CommandError, match="cache write"),
+    ):
+        call_command("refresh_lastfm")
+
+
+def test_unexpected_error_is_sanitized_and_releases_lock(lastfm, caplog):
+    lastfm.side_effect = RuntimeError("example-key")
+    with pytest.raises(CommandError, match="RuntimeError") as error:
+        call_command("refresh_lastfm")
+    assert "example-key" not in str(error.value) + caplog.text
+    lastfm.side_effect = None
+    lastfm.return_value = recent_tracks({**TRACK, "@attr": {"nowplaying": "true"}})
+    assert call_command("refresh_lastfm") == "Last.fm cache refreshed."

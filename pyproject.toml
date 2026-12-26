@@ -37,9 +37,7 @@ authors = [
 ]
 license = "MIT"
 dependencies = [
-    "celery[redis]>=5.5.2",
     "django~=5.2.1",
-    "django-celery-beat>=2.8.1",
     "django-cors-headers~=4.7",
     "django-debug-toolbar~=5.2",
     "django-environ>=0.12.0",
@@ -48,7 +46,6 @@ dependencies = [
     "django-storages[s3]~=1.14.6",
     "django-vite~=3.1",
     "exifread~=3.3",
-    "flower>=2.0.1",
     "gunicorn>=23.0.0",
     "httpx>=0.28.1",
     "psycopg2-binary>=2.9.10",

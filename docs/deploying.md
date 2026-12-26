@@ -2,7 +2,9 @@
 
 This project provides a `docker-compose.production.yml` for easy deployment to production environments.
 
-FYI: My production setup has a dedicated managed Postgres instance, so it's not included in the docker compose.
+The database runs independently of web deployments. Keep the current database connection until a restore and cutover have been verified. The application supports an external PostgreSQL connection or the [separate PostgreSQL 18 project](postgres.md).
+
+Docker Compose 2.23.1 or newer is required for the inline schedule. The web service and one Supercronic scheduler share an image. Redis remains the application cache. The scheduler runs `python /app/manage.py refresh_lastfm` every minute. A failed run writes a sanitized error to the container log. A lock prevents concurrent polls. Check the widget and API freshness in addition to container status.
 
 
 ## First deployment
@@ -16,7 +18,7 @@ FYI: My production setup has a dedicated managed Postgres instance, so it's not 
    ```
 4. Place production secrets into `.envs/.production/`
    - If you set up `fab` locally, and if you have the `.production` directory locally, then you can run `fab push-prod-envfiles`.
-5. Build the stack:
+5. Build the application stack:
    ```shell
    $ docker compose -f docker-compose.production.yml build
    ```
@@ -48,6 +50,12 @@ $ sudo supervisorctl start notcms
 # For status check:
 $ sudo supervisorctl status
 ```
+
+## Transition from Celery
+
+Before the first deployment, pause beat, drain active jobs, then stop the old worker and Flower. Confirm no other producer needs Celery. Remove the retired dashboard route and coordinate its DNS and monitoring separately. Run a single scheduler. Do not run both polling systems concurrently. Keep the old database tables for rollback. This release does not remove them or require a schema migration.
+
+The production workflow removes orphaned containers. Never put PostgreSQL under the app Compose project name or use the app deploy command to upgrade PostgreSQL. Keep the current app image and an independent restore point. Coordinate the first rollout before merging because pushes to master trigger deployment.
 
 ## Subsequent deployments
 

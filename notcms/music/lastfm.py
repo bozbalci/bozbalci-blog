@@ -1,5 +1,6 @@
 import logging
 from datetime import UTC, datetime
+from time import monotonic
 
 import httpx
 from django.core.cache import cache
@@ -13,7 +14,17 @@ logger = logging.getLogger(__name__)
 # Older entries had no expiration and could show "listening now" indefinitely.
 GET_LAST_PLAYED_CACHE_KEY = "music_lastfm_get_last_played_v2"
 REFRESH_KEY = f"{GET_LAST_PLAYED_CACHE_KEY}_refresh"
+COLD_MISS_KEY = f"{GET_LAST_PLAYED_CACHE_KEY}_cold_miss"
 BACKOFF_KEY = f"{GET_LAST_PLAYED_CACHE_KEY}_backoff"
+REFRESH_LOCK_SECONDS = 45
+
+
+class RefreshSkipped(Exception):
+    """Another refresh is active or the API has asked us to wait."""
+
+
+class RefreshFailed(Exception):
+    """A reason safe to display to an operator."""
 
 
 class LastfmAPI:
@@ -27,28 +38,56 @@ class LastfmAPI:
             except ValidationError:
                 cache.delete(GET_LAST_PLAYED_CACHE_KEY)
 
-        # Recover even if beat has stopped. Limit requests during an outage.
-        if cache.add(REFRESH_KEY, True, timeout=60):
-            return self.refresh()
+        # Page views can recover a cold cache independently of the scheduler.
+        # Rate-limit these attempts separately so they never delay the next poll.
+        if cache.add(COLD_MISS_KEY, True, timeout=60):
+            try:
+                return self.refresh()
+            except RefreshSkipped:
+                return None
+            except RefreshFailed as exc:
+                logger.warning("Last.fm refresh failed (%s)", exc)
         return None
 
-    def refresh(self) -> LastfmTrack | None:
-        track = self.get_last_played()
-        if track is not None:
+    def refresh(self) -> LastfmTrack:
+        """Poll even with a warm cache, sharing one lease with cold page requests."""
+        if cache.get(BACKOFF_KEY):
+            raise RefreshSkipped("API backoff active")
+
+        deadline = monotonic() + REFRESH_LOCK_SECONDS
+        acquired = cache.add(REFRESH_KEY, True, timeout=REFRESH_LOCK_SECONDS)
+        # django-redis ignores connection errors on this site and returns None.
+        if acquired is None:
+            raise RefreshFailed("cache unavailable")
+        if not acquired:
+            raise RefreshSkipped("refresh already running")
+        try:
+            track = self.get_last_played()
+            if track is None:
+                raise RefreshFailed("no usable track returned")
+
             # Allow a couple of missed polls. A completed scrobble can be
             # displayed longer without incorrectly implying live playback.
+            data = track.model_dump()
             cache.set(
                 GET_LAST_PLAYED_CACHE_KEY,
-                track.model_dump(),
+                data,
                 timeout=180 if track.now_playing else 3600,
             )
-        return track
+            if cache.get(GET_LAST_PLAYED_CACHE_KEY) != data:
+                raise RefreshFailed("cache write could not be verified")
+            return track
+        finally:
+            # A delayed process must not release a newer caller's lease.
+            if monotonic() < deadline:
+                cache.delete(REFRESH_KEY)
 
     def get_last_played(self) -> LastfmTrack | None:
         if cache.get(BACKOFF_KEY):
             return None
         settings = LastfmSettings.load()
         if not settings.username or not settings.api_key:
+            logger.warning("Last.fm username or API key missing")
             return None
         params = {
             "method": "user.getrecenttracks",
@@ -73,7 +112,7 @@ class LastfmAPI:
         if response.status_code != 200:
             if response.status_code in (401, 403, 429):
                 # Error 33 requires Pro on the API owner's account. Retrying on
-                # every page view or beat tick won't fix an entitlement issue.
+                # every page view or scheduled poll won't fix an entitlement issue.
                 cache.set(BACKOFF_KEY, True, timeout=1800)
             try:
                 error = response.json().get("error")

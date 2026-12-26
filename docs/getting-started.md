@@ -1,6 +1,6 @@
 # Getting started
 
-I recommend using Docker for local development. This project is configured to use Postgres, Redis and Celery locally.
+I recommend using Docker for local development. This project is configured to use Postgres and Redis locally.
 
 1. [Get Docker](https://docs.docker.com/get-started/get-docker/)
 2. Run `docker compose -f docker-compose.local.yml up -d`
@@ -11,10 +11,10 @@ This will launch:
 - Redis
 - Vite development server (with hot module replacement)
 - Django app
-- Celery (separate containers for [`celery.beat`](https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html) and worker)
-- [Flower](https://flower.readthedocs.io/en/latest/)
 
 Migrations are applied automatically during startup.
+
+The optional Last.fm scheduler uses Supercronic and requires Docker Compose 2.23.1 or newer. After the Django image has been built and the music settings are configured, use `docker compose -f docker-compose.local.yml --profile scheduler up -d` to include it. It runs `python manage.py refresh_lastfm` once per minute. Keep local credentials separate from production. The widget can also refresh an empty cache on a page request.
 
 ## Create superuser
 

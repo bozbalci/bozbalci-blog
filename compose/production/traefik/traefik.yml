@@ -35,14 +35,6 @@ http:
         # https://doc.traefik.io/traefik/routing/routers/#certresolver
         certResolver: letsencrypt
 
-    flower-secure-router:
-      rule: 'Host(`celery-flower.bozbalci.me`)'
-      entryPoints:
-        - web-secure
-      service: flower
-      tls:
-        certResolver: letsencrypt
-
   middlewares:
     csrf:
       # https://doc.traefik.io/traefik/master/middlewares/http/headers/#hostsproxyheaders
@@ -55,11 +47,6 @@ http:
       loadBalancer:
         servers:
           - url: http://django:5000
-
-    flower:
-      loadBalancer:
-        servers:
-          - url: http://flower:5555
 
 providers:
   file:

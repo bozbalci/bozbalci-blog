@@ -53,6 +53,11 @@ jobs:
             django.cache-from=type=gha,scope=django-cached-tests
             django.cache-to=type=gha,scope=django-cached-tests,mode=max
 
+      - name: Validate the Last.fm schedule
+        run: >-
+          docker compose -f docker-compose.local.yml --profile scheduler
+          run --rm --no-deps --entrypoint supercronic scheduler -test /etc/lastfm.crontab
+
       - name: Check DB Migrations
         run: docker compose -f docker-compose.local.yml run --rm django python manage.py makemigrations --check
 
